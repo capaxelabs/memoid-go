@@ -45,11 +45,9 @@ func NewClient(apiKey string, opts ...ClientOption) *Client {
 			Timeout: 30 * time.Second,
 		},
 	}
-
 	for _, opt := range opts {
 		opt(c)
 	}
-
 	return c
 }
 
@@ -196,6 +194,107 @@ func (c *Client) DeleteAll(ctx context.Context, opts ...DeleteAllOption) error {
 	return err
 }
 
+func (c *Client) History(ctx context.Context, memoryID string) ([]MemoryHistory, error) {
+	body, err := c.doRequest(ctx, http.MethodGet, "/v1/memories/"+memoryID+"/history", nil, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var resp HistoryResponse
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal response: %w", err)
+	}
+
+	return resp.History, nil
+}
+
+func (c *Client) BatchUpdate(ctx context.Context, memories []BatchUpdateItem) ([]Memory, error) {
+	req := &BatchUpdateRequest{Memories: memories}
+
+	body, err := c.doRequest(ctx, http.MethodPut, "/v1/batch", req, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var resp BatchUpdateResponse
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal response: %w", err)
+	}
+
+	return resp.Memories, nil
+}
+
+func (c *Client) BatchDelete(ctx context.Context, opts ...BatchDeleteOption) error {
+	req := &BatchDeleteRequest{}
+	for _, opt := range opts {
+		opt(req)
+	}
+
+	_, err := c.doRequest(ctx, http.MethodDelete, "/v1/batch", req, nil)
+	return err
+}
+
+func (c *Client) GetProjects(ctx context.Context) ([]Project, error) {
+	body, err := c.doRequest(ctx, http.MethodGet, "/v1/projects", nil, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var resp ProjectsResponse
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal response: %w", err)
+	}
+
+	return resp.Projects, nil
+}
+
+func (c *Client) CreateProject(ctx context.Context, name string, opts ...ProjectOption) (*Project, error) {
+	req := &ProjectCreateRequest{Name: name}
+	for _, opt := range opts {
+		opt(req)
+	}
+
+	body, err := c.doRequest(ctx, http.MethodPost, "/v1/projects", req, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var p Project
+	if err := json.Unmarshal(body, &p); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal response: %w", err)
+	}
+
+	return &p, nil
+}
+
+func (c *Client) UpdateProject(ctx context.Context, projectID string, opts ...ProjectUpdateOptionFn) (*Project, error) {
+	req := &ProjectUpdateRequest{}
+	for _, opt := range opts {
+		opt(req)
+	}
+
+	body, err := c.doRequest(ctx, http.MethodPut, "/v1/projects/"+projectID, req, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var p Project
+	if err := json.Unmarshal(body, &p); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal response: %w", err)
+	}
+
+	return &p, nil
+}
+
+func (c *Client) DeleteProject(ctx context.Context, projectID string) error {
+	_, err := c.doRequest(ctx, http.MethodDelete, "/v1/projects/"+projectID, nil, nil)
+	return err
+}
+
+func (c *Client) GetEntities(ctx context.Context, opts ...GraphOption) (*Graph, error) {
+	return c.GetGraph(ctx, opts...)
+}
+
 func (c *Client) GetGraph(ctx context.Context, opts ...GraphOption) (*Graph, error) {
 	query := url.Values{}
 	for _, opt := range opts {
@@ -213,4 +312,39 @@ func (c *Client) GetGraph(ctx context.Context, opts ...GraphOption) (*Graph, err
 	}
 
 	return &graph, nil
+}
+
+func (c *Client) GetUsageStats(ctx context.Context) (*UsageStats, error) {
+	body, err := c.doRequest(ctx, http.MethodGet, "/v1/usage/stats", nil, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var stats UsageStats
+	if err := json.Unmarshal(body, &stats); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal response: %w", err)
+	}
+
+	return &stats, nil
+}
+
+func (c *Client) GetUsageDaily(ctx context.Context, days int) ([]DailyUsage, error) {
+	if days <= 0 {
+		days = 30
+	}
+
+	query := url.Values{}
+	query.Set("days", fmt.Sprintf("%d", days))
+
+	body, err := c.doRequest(ctx, http.MethodGet, "/v1/usage/daily", nil, query)
+	if err != nil {
+		return nil, err
+	}
+
+	var resp DailyUsageResponse
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal response: %w", err)
+	}
+
+	return resp.Daily, nil
 }
