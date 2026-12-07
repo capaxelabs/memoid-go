@@ -5,8 +5,6 @@ import (
 	"strconv"
 )
 
-// Add options
-
 type AddOption func(*AddRequest)
 
 func WithUserID(userID string) AddOption {
@@ -29,15 +27,22 @@ func WithMetadata(metadata map[string]interface{}) AddOption {
 	return func(r *AddRequest) { r.Metadata = metadata }
 }
 
+// WithInfer(false) stores the messages as given instead of extracting facts. The API default is true.
 func WithInfer(infer bool) AddOption {
-	return func(r *AddRequest) { r.Infer = infer }
+	return func(r *AddRequest) { r.Infer = &infer }
 }
 
 func WithExtractGraph(extract bool) AddOption {
-	return func(r *AddRequest) { r.ExtractGraph = extract }
+	return func(r *AddRequest) { r.ExtractGraph = &extract }
 }
 
-// GetAll options
+func WithInstructions(instructions string) AddOption {
+	return func(r *AddRequest) { r.Instructions = instructions }
+}
+
+func WithUpdateInstructions(instructions string) AddOption {
+	return func(r *AddRequest) { r.UpdateInstructions = instructions }
+}
 
 type GetAllOption func(url.Values)
 
@@ -57,15 +62,15 @@ func GetAllWithProjectID(projectID string) GetAllOption {
 	return func(v url.Values) { v.Set("project_id", projectID) }
 }
 
+// Deprecated: the API ignores limit and returns at most 100 memories.
 func GetAllWithLimit(limit int) GetAllOption {
 	return func(v url.Values) { v.Set("limit", strconv.Itoa(limit)) }
 }
 
+// Deprecated: the API ignores offset and has no pagination.
 func GetAllWithOffset(offset int) GetAllOption {
 	return func(v url.Values) { v.Set("offset", strconv.Itoa(offset)) }
 }
-
-// Search options
 
 type SearchOption func(*SearchRequest)
 
@@ -93,7 +98,49 @@ func SearchWithThreshold(threshold float64) SearchOption {
 	return func(r *SearchRequest) { r.Threshold = threshold }
 }
 
-// DeleteAll options
+// SearchWithFilters sends filters with the search. The API accepts them but does not apply them yet.
+func SearchWithFilters(filters map[string]interface{}) SearchOption {
+	return func(r *SearchRequest) { r.Filters = filters }
+}
+
+type RecallOption func(*RecallRequest)
+
+func RecallWithAgentID(agentID string) RecallOption {
+	return func(r *RecallRequest) { r.AgentID = agentID }
+}
+
+func RecallWithRunID(runID string) RecallOption {
+	return func(r *RecallRequest) { r.RunID = runID }
+}
+
+func RecallWithProjectID(projectID string) RecallOption {
+	return func(r *RecallRequest) { r.ProjectID = projectID }
+}
+
+// RecallWithMemoryLimit caps returned memories. The API default is 5.
+func RecallWithMemoryLimit(limit int) RecallOption {
+	return func(r *RecallRequest) { r.MemoryLimit = limit }
+}
+
+// RecallWithThreshold sets the minimum score. The API default is 0.3.
+func RecallWithThreshold(threshold float64) RecallOption {
+	return func(r *RecallRequest) { r.Threshold = threshold }
+}
+
+func RecallWithGraph(include bool) RecallOption {
+	return func(r *RecallRequest) { r.IncludeGraph = include }
+}
+
+type ContextOption func(url.Values)
+
+func ContextWithAgentID(agentID string) ContextOption {
+	return func(v url.Values) { v.Set("agent_id", agentID) }
+}
+
+// ContextWithLimit caps memories and graph items. The API default is 500.
+func ContextWithLimit(limit int) ContextOption {
+	return func(v url.Values) { v.Set("limit", strconv.Itoa(limit)) }
+}
 
 type DeleteAllOption func(url.Values)
 
@@ -113,66 +160,33 @@ func DeleteAllWithProjectID(projectID string) DeleteAllOption {
 	return func(v url.Values) { v.Set("project_id", projectID) }
 }
 
-// BatchDelete options
-
-type BatchDeleteOption func(*BatchDeleteRequest)
-
-func BatchDeleteWithMemoryIDs(ids []string) BatchDeleteOption {
-	return func(r *BatchDeleteRequest) { r.MemoryIDs = ids }
-}
-
-func BatchDeleteWithUserID(userID string) BatchDeleteOption {
-	return func(r *BatchDeleteRequest) { r.UserID = userID }
-}
-
-func BatchDeleteWithAgentID(agentID string) BatchDeleteOption {
-	return func(r *BatchDeleteRequest) { r.AgentID = agentID }
-}
-
-// Graph options
-
-type GraphOption func(url.Values)
-
-func GraphWithUserID(userID string) GraphOption {
-	return func(v url.Values) { v.Set("user_id", userID) }
-}
-
-func GraphWithAgentID(agentID string) GraphOption {
-	return func(v url.Values) { v.Set("agent_id", agentID) }
-}
-
-// Project create options
-
 type ProjectOption func(*ProjectCreateRequest)
 
 func ProjectWithInstructions(instructions string) ProjectOption {
-	return func(r *ProjectCreateRequest) { r.CustomInstructions = instructions }
+	return func(r *ProjectCreateRequest) { r.CustomInstructions = &instructions }
 }
 
 func ProjectWithCategories(categories []string) ProjectOption {
 	return func(r *ProjectCreateRequest) { r.CustomCategories = categories }
 }
 
-func ProjectWithSearchThreshold(threshold float64) ProjectOption {
-	return func(r *ProjectCreateRequest) { r.SearchThreshold = threshold }
-}
-
-// Project update options
-
 type ProjectUpdateOptionFn func(*ProjectUpdateRequest)
 
 func UpdateProjectName(name string) ProjectUpdateOptionFn {
-	return func(r *ProjectUpdateRequest) { r.Name = name }
+	return func(r *ProjectUpdateRequest) { r.Name = &name }
 }
 
+// UpdateProjectInstructions sets instructions. Pass "" to clear them.
 func UpdateProjectInstructions(instructions string) ProjectUpdateOptionFn {
-	return func(r *ProjectUpdateRequest) { r.CustomInstructions = instructions }
+	return func(r *ProjectUpdateRequest) { r.CustomInstructions = &instructions }
 }
 
+// UpdateProjectCategories sets categories. Pass an empty slice to clear them.
 func UpdateProjectCategories(categories []string) ProjectUpdateOptionFn {
-	return func(r *ProjectUpdateRequest) { r.CustomCategories = categories }
-}
-
-func UpdateProjectSearchThreshold(threshold float64) ProjectUpdateOptionFn {
-	return func(r *ProjectUpdateRequest) { r.SearchThreshold = threshold }
+	return func(r *ProjectUpdateRequest) {
+		if categories == nil {
+			categories = []string{}
+		}
+		r.CustomCategories = &categories
+	}
 }
